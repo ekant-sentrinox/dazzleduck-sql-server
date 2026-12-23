@@ -1,5 +1,6 @@
 package io.dazzleduck.sql.compaction;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -54,5 +55,30 @@ class ResourceSamplerTest {
         assertEquals(-1, ResourceSampler.dirSizeBytes(null));
         assertEquals(-1, ResourceSampler.dirSizeBytes("  "));
         assertEquals(0, ResourceSampler.dirSizeBytes("/nonexistent/path/" + System.nanoTime()));
+    }
+
+    @Test
+    void cpuUsageIsAShareOfTheAvailableProcessors() {
+        ResourceSampler.CpuUsage usage = new ResourceSampler.CpuUsage();
+        burnCpu();
+        double used = usage.sample();
+        assertTrue(used > 0 && used <= 1, "one busy thread: " + used);
+    }
+
+    @Test
+    void cpuUsageIsPublishedAsAGauge() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        CompactionState state = new CompactionState(registry, List.of("lake"), List.of("minor"));
+        burnCpu();
+        double used = registry.get("ducklake.process.cpu_utilization").gauge().value();
+        assertTrue(used > 0 && used <= 1, "one busy thread: " + used);
+        assertNotNull(state); // the registry holds the gauge's source weakly
+    }
+
+    private static void burnCpu() {
+        long deadline = System.nanoTime() + 300_000_000L;
+        while (System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
     }
 }

@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -100,6 +101,34 @@ final class ResourceSampler {
             logger.debug("Could not read the machine's memory", e);
         }
         return -1;
+    }
+
+    /**
+     * Average CPU use of the whole process, DuckDB's native threads included, since the previous
+     * {@link #sample()} (or since construction): 0..1 of the available processors, or -1 when unknown.
+     */
+    static final class CpuUsage {
+        private long lastCpu = cpuNanos();
+        private long lastWall = System.nanoTime();
+
+        synchronized double sample() {
+            long cpu = cpuNanos();
+            long wall = System.nanoTime();
+            double used = cpu < 0 || lastCpu < 0 || wall <= lastWall ? -1
+                    : (double) (cpu - lastCpu) / (wall - lastWall) / Runtime.getRuntime().availableProcessors();
+            lastCpu = cpu;
+            lastWall = wall;
+            return used < 0 ? -1 : Math.min(1, used);
+        }
+
+        private static long cpuNanos() {
+            try {
+                return ProcessHandle.current().info().totalCpuDuration().map(Duration::toNanos).orElse(-1L);
+            } catch (Exception e) {
+                logger.debug("Could not read the process CPU time", e);
+                return -1;
+            }
+        }
     }
 
     /** Total bytes currently under {@code dir} (spill/temp usage), or -1 when unknown/missing. */

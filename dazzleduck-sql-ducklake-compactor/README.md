@@ -630,6 +630,7 @@ Micrometer metrics are emitted via the logging registry by default, and over OTL
 | `ducklake.compaction.table.files_waiting` / `oldest_wait` / `starved` / `backoff` | `tier`, `database`, `table` | One table's state in one tier |
 | `ducklake.snapshots.unexpired` | `database` | Snapshots left after housekeeping's latest expiry. Not registered with `housekeeping_enabled = false` |
 | `ducklake.process.rss_bytes` / `memory_limit_bytes` | — | Process RSS and the container's memory limit |
+| `ducklake.process.cpu_utilization` | — | Average CPU use of the whole process, DuckDB included, since the previous export: 0 to 1 of the available processors, -1 when unknown |
 | `ducklake.files.compacted` | `database` | Total files compacted, across all tiers |
 | `ducklake.files.rewritten` | `database` | Total data files rewritten by housekeeping to drop their delete files (`rewrite_deletes` step). Not registered with `housekeeping_enabled = false` |
 | `ducklake.files.total` | `database` | Total active Parquet files |

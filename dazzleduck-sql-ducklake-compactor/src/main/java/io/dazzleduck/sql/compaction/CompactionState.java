@@ -47,6 +47,7 @@ public class CompactionState {
     private static final String TABLE_BACKOFF_METRIC = "ducklake.compaction.table.backoff";
     private static final String UNEXPIRED_SNAPSHOTS_METRIC = "ducklake.snapshots.unexpired";
     private static final String RSS_METRIC = "ducklake.process.rss_bytes";
+    private static final String CPU_METRIC = "ducklake.process.cpu_utilization";
     private static final String MEMORY_LIMIT_METRIC = "ducklake.process.memory_limit_bytes";
     private static final String SPILL_PEAK_METRIC = "ducklake.compaction.spill_peak_bytes";
     private static final String RSS_GROWTH_METRIC = "ducklake.compaction.rss_growth_per_file";
@@ -108,6 +109,7 @@ public class CompactionState {
     private final ConcurrentHashMap<String, AtomicLong> unexpiredSnapshots = new ConcurrentHashMap<>();
     private final AtomicLong rssBytes = new AtomicLong(-1);
     private final AtomicLong memoryLimitBytes = new AtomicLong(-1);
+    private final ResourceSampler.CpuUsage cpuUsage = new ResourceSampler.CpuUsage();
 
     // Failures are attributable to the tier that threw, or HOUSEKEEPING_KIND. Each inner map is
     // fully populated on creation, so only the counters are ever mutated — never the map structure.
@@ -147,6 +149,10 @@ public class CompactionState {
         Gauge.builder(RSS_METRIC, rssBytes, AtomicLong::get)
                 .description("Process RSS at the last sample (/proc VmRSS); -1 when unknown")
                 .baseUnit("bytes")
+                .register(registry);
+        // Sampled when the gauge is read, so each export carries the average since the previous one.
+        Gauge.builder(CPU_METRIC, cpuUsage, ResourceSampler.CpuUsage::sample)
+                .description("Average process CPU since the last read, 0..1 of the available processors; -1 when unknown")
                 .register(registry);
         Gauge.builder(MEMORY_LIMIT_METRIC, memoryLimitBytes, AtomicLong::get)
                 .description("The container's memory limit (cgroup); -1 without one")
